@@ -266,6 +266,47 @@ def scan_junit(path, d):
         gs.append({'n': tc.get('name', '?')[:60], 't': 'flaky' if bad is None else kind(txt), 'f': f, 'l': int(l),
                    'c': (node.get('message') or txt)[:160].replace('\n', ' '), 'cm': cm or '-', 'au': au or '-',
                    'd': int((time.time() - int(ct)) / 86400) if ct.isdigit() else 0})
+    return finish_local_report(d, gs, ans, tot)
+
+
+def scan_jest(path, d):
+    with open(os.path.expanduser(path), encoding='utf-8-sig') as report:
+        data = json.load(report)
+    if not isinstance(data, dict) or not isinstance(data.get('testResults'), list):
+        raise ValueError('گزارش Jest باید فهرست testResults داشته باشد')
+
+    d = os.path.abspath(os.path.expanduser(d))
+    gs, total = [], 0
+    for suite in data['testResults']:
+        cases = suite['assertionResults']
+        total += len(cases)
+        failures = [case for case in cases if case['status'] == 'failed']
+        if not failures and suite.get('status') != 'failed':
+            continue
+        name = suite.get('name') or '?'
+        # Jest uses absolute suite paths. Display them relative to the supplied checkout.
+        try:
+            absolute = os.path.abspath(os.path.join(d, name))
+            f = os.path.relpath(absolute, d) if os.path.commonpath([absolute, d]) == d else os.path.basename(name)
+        except ValueError:  # Different drives on Windows.
+            f = os.path.basename(name)
+        f = f.replace(os.sep, '/')
+        cm, au, ct = (git(d, 'log', '-1', '--format=%h|%an|%ct', '--', f) + '||').split('|')[:3]
+        # A suite can fail during setup, before Jest has an assertion to report.
+        for case in failures or [{}]:
+            message = next(iter(case.get('failureMessages') or []), '') or suite.get('message') or 'Jest suite failed'
+            gs.append({'n': (case.get('fullName') or case.get('title') or f)[:60],
+                       't': kind(message), 'f': f, 'l': (case.get('location') or {}).get('line') or 0,
+                       'c': ' '.join(message.splitlines())[:160], 'cm': cm or '-', 'au': au or '-',
+                       'd': int((time.time() - int(ct)) / 86400) if ct.isdigit() else 0})
+    return finish_local_report(d, gs, [], total)
+
+
+def scan_report(path, d):
+    return scan_jest(path, d) if path.lower().endswith('.json') else scan_junit(path, d)
+
+
+def finish_local_report(d, gs, ans, tot):
     cur = None
     for ln in git(d, 'log', '-12', '-i', '--grep=fix', '--format=@%h|%an|%ct|%s', '--name-only').splitlines():
         if ln.startswith('@'):
@@ -277,7 +318,7 @@ def scan_junit(path, d):
             cur['f'] = ln
     files = git(d, 'ls-files').splitlines()
     return done(gs, ans, files, {'name': os.path.basename(os.path.abspath(d)), 'url': '', 'total': tot,
-                                 'ci': 'گزارش تست: %d تست اجرا شد و %d مشکل داره.' % (tot, len(gs))})
+                                 'ci': 'گزارش تست: %d تست و %d مشکل ثبت شده.' % (tot, len(gs))})
 
 
 
@@ -310,7 +351,7 @@ if __name__ == '__main__':
             q = a[1] if len(a) > 1 else ''
             if not q:
                 raise Exception('لینک ریپوی گیت‌هاب رو بالا وارد کن و اسکن رو بزن')
-            d = scan_gh(q, tests) if 'github.com' in q else scan_junit(q, a[2] if len(a) > 2 and a[2] else '.')
+            d = scan_gh(q, tests) if 'github.com' in q else scan_report(q, a[2] if len(a) > 2 and a[2] else '.')
             gs = [s for s in d['S'] if s['t'] != 'angel']
             health = round(100 * 30 / (30 + sum(d['F'][s['fam']]['sev'] for s in gs)))
             c = db()

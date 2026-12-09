@@ -100,6 +100,8 @@ node Server.js
 python3 analyzer.py scan https://github.com/user/repo        # اسکن و ذخیره
 pytest --junitxml=report.xml                                   # پروژه‌ی محلی
 python3 analyzer.py scan report.xml /path/to/project           # اسکن گزارش pytest
+npx jest --json --outputFile=jest-report.json                  # در پروژهٔ Jest
+python3 analyzer.py scan jest-report.json /path/to/project     # وارد کردن گزارش ذخیره‌شده
 python3 analyzer.py history                                    # اسکن‌های قبلی
 ```
 
@@ -140,7 +142,6 @@ API: `GET /api/scan?repo=` · `GET /api/repos` · `GET /api/history` · `POST /a
 
 ## 🗺 نقشه‌ی راه
 
-- پشتیبانی از گزارش Jest و JUnit
 - ساخت خودکار issue از روی ارواح
 - یه GitHub Action که امتیاز سلامت رو توی pull requestها کامنت کنه
 

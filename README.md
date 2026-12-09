@@ -92,6 +92,8 @@ Command line:
 python3 analyzer.py scan https://github.com/user/repo        # scan and save
 pytest --junitxml=report.xml                                   # local project
 python3 analyzer.py scan report.xml /path/to/project           # scan a pytest report
+npx jest --json --outputFile=jest-report.json                  # from your Jest project
+python3 analyzer.py scan jest-report.json /path/to/project     # import the saved report
 python3 analyzer.py history                                    # past scans
 ```
 
@@ -126,7 +128,6 @@ API: `GET /api/scan?repo=` · `GET /api/repos` · `GET /api/history` · `POST /a
 
 ## 🗺 Roadmap
 
-- Jest and JUnit report support
 - Auto-create GitHub issues from ghosts
 - GitHub Action that comments the health score on pull requests
 
